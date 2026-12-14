@@ -4,3 +4,4 @@ __pycache__/
 .pytest_cache/
 build/
 *.egg-info/
+data/sources/gazette_2025/*.pdf

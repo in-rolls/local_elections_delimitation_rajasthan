@@ -17,6 +17,7 @@ The published dataset includes `2014_gp_to_village.tab` and
 | --- | --- |
 | [2014 table](data/processed/gp_2014_delim_processed.csv) | Existing Panchayat and village names, district and Panchayat Samiti labels, corrected names, and Latin-script name renderings |
 | [2019 table](data/processed/gp_2019_delim_processed.csv) | Existing and new Panchayat names, village lists, and source-file/page references |
+| [2025 table](data/processed/gp_2025_delim_processed.parquet) | 2025-11-21 Gazette Part 6(C) reorganization across all 41 districts (also in [CSV](data/processed/gp_2025_delim_processed.csv)), extracted via [scripts/extract_2025_gazette.py](scripts/extract_2025_gazette.py) from PDFs listed in [acquisition_manifest.csv](data/sources/gazette_2025/acquisition_manifest.csv) |
 | [Extraction tables](data/intermediate/) | OCR table rows before village-list expansion and text cleanup |
 | [Source documents](data/sources/) | Gazette PDFs, supplementary notifications, OCR JSON archives, and Census 2001 Rajasthan village geography |
 

@@ -26,9 +26,7 @@ CLEANUP = {
     "old_gp_villages": "वर्तमान ग्रा ० प ० में",
     "new_gp_villages": "नवसृजित ग्रा 0 प 0 में",
     "current_gp_name": "वर्तमान\nग्रा 0 प 0 का\nनाम",
-    "new_or_reconstituted_gp_name": (
-        "पुनर्गठित /\nपुनर्सीमांकित / नवसृजित\nग्रा ० प ० का नाम"
-    ),
+    "new_or_reconstituted_gp_name": ("पुनर्गठित /\nपुनर्सीमांकित / नवसृजित\nग्रा ० प ० का नाम"),
 }
 PDFS = {2014: "delimitation_2014.pdf", 2019: "GP_Delimitation_2019_Final.pdf"}
 ARCHIVES = {
@@ -65,9 +63,7 @@ def write_csv(path, fields, rows):
 
 
 def write_json(path, value):
-    Path(path).write_text(
-        json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8"
-    )
+    Path(path).write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 
 
 def reconstruct(rows):
@@ -89,11 +85,7 @@ def reconstruct(rows):
                 seen[key] = len(output) + 1
                 output.append(
                     {
-                        field: (
-                            value.replace(CLEANUP[field], "")
-                            if field in CLEANUP
-                            else value
-                        )
+                        field: (value.replace(CLEANUP[field], "") if field in CLEANUP else value)
                         for field, value in zip(FIELDS, record)
                     }
                 )
@@ -188,8 +180,7 @@ def reconcile(raw, recovered, year, page_count, width):
         for row in raw
     )
     observed = Counter(
-        (row["source_pdf_page"],) + tuple(row[col] for col in columns)
-        for row in recovered
+        (row["source_pdf_page"],) + tuple(row[col] for col in columns) for row in recovered
     )
 
     def differences(counter):
@@ -255,7 +246,9 @@ def verify_files(root, manifest):
         str(path.relative_to(root))
         for folder in ("sources", "intermediate", "processed")
         for path in (root / "data" / folder).rglob("*")
-        if path.is_file() and path.name != ".DS_Store"
+        if path.is_file()
+        and path.name != ".DS_Store"
+        and not (path.suffix == ".pdf" and "gazette_2025" in path.parts)
     }
     if actual != expected:
         raise ValueError(f"Uncatalogued or missing data files: {actual ^ expected}")
@@ -302,9 +295,7 @@ def run(root, output):
                 page_mapping="inferred_from_filename_and_zero_based_page",
             )
         width = 8 if year == 2014 else 10
-        recovered = read_ocr_archive(
-            root / "data/sources" / ARCHIVES[year], page_count, width
-        )
+        recovered = read_ocr_archive(root / "data/sources" / ARCHIVES[year], page_count, width)
         comparison = reconcile(raw, recovered, year, page_count, width)
         write_csv(output / f"gp_{year}_delim_reconstructed.csv", FIELDS, rebuilt)
         write_csv(output / f"lineage_{year}.csv", list(lineage[0]), lineage)
@@ -328,15 +319,11 @@ def run(root, output):
             "ocr_inherited_only_rows": len(raw) - comparison["matching_rows"],
         }
     report["limitations"] = [
-        "Historical outputs retain headers, blanks, OCR errors and "
-        "wrapped-name fragments.",
-        "The enriched 2014 snapshot has no recovered enrichment or "
-        "translation workflow.",
-        "Archived OCR differs from inherited extractions; "
-        "reconciliation is diagnostic.",
+        "Historical outputs retain headers, blanks, OCR errors and " "wrapped-name fragments.",
+        "The enriched 2014 snapshot has no recovered enrichment or " "translation workflow.",
+        "Archived OCR differs from inherited extractions; " "reconciliation is diagnostic.",
         "OCR engine, settings and moderation history have not been recovered.",
-        "Supplementary notifications are not confirmed as incorporated "
-        "into these tables.",
+        "Supplementary notifications are not confirmed as incorporated " "into these tables.",
         "No census-village join or stable cross-year village key is established.",
     ]
     write_json(output / "report.json", report)

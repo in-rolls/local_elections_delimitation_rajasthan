@@ -139,7 +139,7 @@ def test_changed_source_fails_before_processing(tmp_path):
 
 def test_full_repository_reconstruction(tmp_path):
     report = run(ROOT, tmp_path / "outputs")
-    assert report["files_verified"] == 19
+    assert report["files_verified"] == 63
     assert report["years"]["2014"]["output_rows"] == 13424
     assert report["years"]["2019"]["output_rows"] == 16787
     fields, rebuilt = read_csv(tmp_path / "outputs/gp_2019_delim_reconstructed.csv")
