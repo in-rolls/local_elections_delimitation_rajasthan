@@ -21,8 +21,11 @@ The published dataset includes `2014_gp_to_village.tab` and
 | [Extraction tables](data/intermediate/) | OCR table rows before village-list expansion and text cleanup |
 | [Source documents](data/sources/) | Gazette PDFs, supplementary notifications, OCR JSON archives, and Census 2001 Rajasthan village geography |
 
-See the [data dictionary](docs/data-dictionary.md) for column definitions and the
-[provenance notes](docs/provenance.md) for processing details. The local tables
+See the [data dictionary](docs/data-dictionary.md) for column definitions, the
+[provenance notes](docs/provenance.md) for processing details, and the
+[LGD tally & analysis guide](docs/lgd-tally.md) for a plain-English comparison
+against the December 2026 LGD snapshot (including 2025 splits vs. consolidation
+and implications for downstream studies). The local tables
 have not been reconciled with the published village tables on Dataverse.
 
 ## Using the tables
