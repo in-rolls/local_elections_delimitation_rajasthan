@@ -24,7 +24,7 @@ def test_2025_gazette_coverage_and_invariants() -> None:
     assert new_ok.sum() >= 9400
     assert (new_ok.sum() - old_ok.sum()) >= 3300
 
-    # Verify Udaipur page 2 (Gogunda PS) has all 7 rows including sl_no 2 (newly created GP).
+    # Gogunda page 2 includes a newly created GP at row 2.
     ud_p2 = df[(df["district_hi"] == "उदयपुर") & (df["page"] == 2)]
     assert list(ud_p2["sl_no"]) == ["1", "2", "3", "4", "5", "6", "7"]
     row2 = ud_p2[ud_p2["sl_no"] == "2"].iloc[0]

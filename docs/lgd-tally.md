@@ -1,54 +1,46 @@
 # Rajasthan Delimitation vs. LGD: Plain-English Summary & Analysis Guide
 
 This note summarizes how Rajasthan's official Gazette Gram Panchayat (GP)
-delimitation tables (`2014`, `2019`, and `2025`) compare against the live
-December 2026 Local Government Directory (LGD) snapshot in `in-rolls/lgd`
+delimitation tables (`2014` and `2025`) compare against the
+December 2026 Local Government Directory (LGD) snapshot in [in-rolls/lgd](https://github.com/in-rolls/lgd/tree/7a8ae86fb4a55f3f8ac570508c7cf2bbd3d4d542/data/release)
 (`14,461` active Rajasthan GPs across `41` districts).
 
 Reproducible code: [`scripts/tally_with_lgd.py`](../scripts/tally_with_lgd.py)
-(writes match tables to `build/lgd_tally/`).
+writes match tables and a summary to `build/lgd_tally/`. After installing
+`requirements.txt`, run `python scripts/tally_with_lgd.py --lgd-dir ../lgd/data/release`
+with the linked release files. The script skips the 2019 extraction.
 
 ---
 
 ## TL;DR
 
-1. **LGD reflects today's map (2025–2026), not the map from 2010–2015.**
-   Roughly **78%–81%** of GPs in the November 2025 Gazette already have the
-   exact same village count in December 2026 LGD.
-2. **Because Rajasthan repeatedly splits big GPs, today's LGD is a shrunken
-   picture of historical GPs.** For parent GPs listed in the 2014 Gazette, only
-   **30.3%** of their pre-2014 villages are still under that same GP code in
-   December 2026 LGD (and only **8.2%** have the same village count).
-3. **LGD's change log mostly flags which GPs changed.** Among 2014 Gazette GPs
-   matched to LGD, **87.2%** are flagged as having a 2013–2017 boundary event
-   in `lgd_gp_lifecycle.parquet` (vs. **15.1%** of non-Gazette GPs). Across
-   2013–2026, roughly **40%** of Rajasthan GPs stayed untouched and **60%**
-   were redrawn.
-4. **Delimitation is not only splits — 2025 includes real consolidation and
-   two-way reshuffling.**
+1. **Village counts agree more often for the recent Gazette.** Among the
+   6,884 November 2025 entries with candidate LGD links, **5,442 (79.1%)**
+   have the same number of distinct normalized village names as their match.
+2. **The 2014 comparison gives a different picture.** Just **90 of 1,113
+   matched entries (8.1%)** have equal counts. On average, **30.3%** of
+   each matched entry's village names have a counterpart in its LGD list.
+   Boundary changes, OCR and linkage errors can all affect these figures.
+3. **LGD flags more changes among linked codes.** Of the 1,096 LGD codes
+   linked to 2014 entries, **87.2%** had a recorded 2013–2017 boundary
+   event, against **15.0%** of the other codes. Across 2013–2026, roughly
+   **40%** of active Rajasthan GPs had no recorded boundary change.
 
 ---
 
-## What Happened in 2025 (Splits, Growth, and Consolidation)
+## What the 2025 lists show
 
-Across all **41 districts** (`9,574` GP rows in
-[`gp_2025_delim_processed.parquet`](../data/processed/gp_2025_delim_processed.parquet)):
+Across 41 districts, the [9,574 extracted rows](../data/processed/gp_2025_delim_processed.parquet)
+include 6,147 old GP names and 9,472 new GP names, a difference of 3,325
+before deduplication. Four rows lack both names. Of the 6,049 rows with both
+names, 5,282 (87.3%) list fewer villages, 394 (6.5%) the same number and
+373 (6.2%) more. For example, `कुकडाखेडा` in Gogunda, Udaipur goes from
+4 to 5. Equal counts alone cannot tell us whether villages were exchanged.
 
-- **Net expansion:** `6,147` existing GPs touched → `9,472` reorganized or
-  newly created GPs (**+3,325 net new GPs**).
-- **Continuing GPs (`6,049` rows with both old and new GP names):**
-  - **5,282 (87.3%) shrank** (lost villages to newly carved GPs)
-  - **394 (6.5%) kept the same village count** (swapped villages with neighbors)
-  - **373 (6.2%) grew** (absorbed villages from neighboring GPs, e.g.,
-    `कुकडाखेडा` in Gogunda, Udaipur grew from 4 → 5 villages)
-- **Eliminated GPs (`98` rows with an old GP name and no new GP):**
-  - **83 of 98** had villages folded into **other rural GPs** in the same
-    Panchayat Samiti — either pure rural mergers (e.g., `थाना` in Rajgarh,
-    Alwar) or partial urbanization where the city edge became urban and the
-    leftover rural hamlets were absorbed by neighboring GPs (e.g., `मटून` and
-    `सीसारमा` in Girwa, Udaipur).
-  - **15 of 98** vanished completely from rural GPs (fully urbanized, e.g.,
-    `सापेटिया`/`सुखेर` and `बेदलाखुर्द` near Udaipur; `सबरामपुरा` near Jaipur).
+Of the 98 rows with only an old GP name, 83 have at least one village name
+that appears in a new list in the same district and Panchayat Samiti (exact
+text after trimming spaces). The remaining 15 have no such match. Confirming
+a merger or urbanization requires checking the notifications.
 
 ---
 
@@ -62,11 +54,32 @@ created in 2023 are mapped back to their 2014 parent districts.
 
 | Metric (vs. Dec 2026 LGD, `14,461` Rajasthan GPs) | 2014 Gazette (`old_gp`, pre-2015) | 2025 Gazette (`new_gp`, post-Nov 2025) |
 | --- | ---: | ---: |
-| Unique Gazette GPs matched to LGD | 1,113 / 1,481 (**75.2%**) | 6,884 / 9,454 (**72.8%**) |
+| Gazette keys with candidate links | 1,113 / 1,481 (**75.2%**) | 6,884 / 9,454 (**72.8%**) |
 | Unique `lgd_gp_code`s matched | 1,096 | 6,583 |
-| Flagged in LGD PRI change log (same period) | **87.2%** (vs. 15.1% non-Gazette) | **43.5%** (vs. 20.2% non-Gazette) |
-| Mean village recall vs. Dec 2026 LGD crosswalk | **30.3%** | **76.6%** |
-| Exact same village count as Dec 2026 LGD | **8.2%** | **78.2%–81.1%** |
+| LGD codes with boundary events, linked vs. other | **87.2%** vs. 15.0% (2013–17) | **43.5%** vs. 20.2% (2023–26) |
+| Mean village recall vs. Dec 2026 LGD crosswalk | **30.3%** | **76.45%** |
+| Equal counts of distinct normalized names | **8.1%** | **79.1%** |
+
+In 2025, count agreement was **2,253/2,788 (80.8%)** without a recorded
+2018–26 boundary event and **3,189/4,096 (77.9%)** with one. The event
+window includes years before the Gazette.
+
+The 2014 key combines district and GP name, so it can pool namesakes in
+different blocks. In 2025 the key also includes Panchayat Samiti (block).
+For 17 repeated 2025 keys, the tally uses the first row and flags the key
+(`repeated_gazette_key`). The creation comparison requires a blank old name
+on every row for that key. Neither wave uses block to select the LGD code.
+Name ties can depend on LGD row order. In 2025, 577 linked entries share
+a code with another entry (`shared_lgd_code`). Check block and village IDs
+before treating these links as council histories.
+
+Recall is the share of distinct normalized Gazette village names with an
+exact or fuzzy match (score at least 85) in the linked LGD list. Multiple
+names may match the same LGD name. Each linked entry with two nonempty
+lists gets equal weight, regardless of village count. These comparisons
+exclude 368 unmatched 2014 entries and 2,570 unmatched 2025 entries.
+They measure name agreement, so they cannot establish statewide village
+retention or validate individual links.
 
 ---
 
