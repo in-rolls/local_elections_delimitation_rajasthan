@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tally Rajasthan 2014, 2019, and 2025 Gazette delimitation tables against
+"""Tally Rajasthan 2014 and 2025 Gazette delimitation tables against
 the canonical LGD snapshot (in-rolls/lgd).
 
 Measures:
@@ -9,8 +9,6 @@ Measures:
    (n_boundary_events_2013_2017, 2018_2022, 2023_2026).
 3. Village-level membership overlap between 2014/2025 Gazette village lists and
    current LGD village-to-GP crosswalk (split by whether LGD logs later changes).
-4. Downstream exposure: what share of matched Rajasthan GPs had boundary drift
-   across 2014-2025, motivating a delim-aware sensitivity check for quota_spending.
 """
 
 import argparse
@@ -158,8 +156,10 @@ def match_names_to_lgd(
     en_col: str | None = None,
     threshold: float = 86.0,
 ) -> pd.DataFrame:
-    """Match (district, gp) rows to LGD within district using phonetic + exact + fuzzy."""
-    lgd_by_dist: dict[str, tuple[list[str], list[int], dict[str, int], dict[str, int]]] = {}
+    """Find candidate LGD links within district by name."""
+    lgd_by_dist: dict[
+        str, tuple[list[str], list[int], dict[str, int], dict[str, int]]
+    ] = {}
     for d, grp in lgd_df.groupby(dist_col):
         pkeys = grp["gp_phon"].tolist()
         codes = grp["lgd_gp_code"].tolist()
@@ -224,6 +224,9 @@ def match_names_to_lgd(
 
     out = query_df.copy().reset_index(drop=True)
     out["lgd_gp_code"] = matched_codes
+    out["shared_lgd_code"] = out["lgd_gp_code"].notna() & out["lgd_gp_code"].duplicated(
+        keep=False
+    )
     out["match_method"] = match_methods
     out["match_score"] = match_scores
     return out
@@ -231,10 +234,9 @@ def match_names_to_lgd(
 
 def village_overlap_for_matched(
     matched_gps: pd.DataFrame,
-    gazette_villages: dict[tuple[str, str], set[str]],
+    gazette_villages: dict[tuple[str, ...], set[str]],
     lgd_villages_by_gp: dict[str, set[str]],
-    dist_col: str,
-    gp_col: str,
+    key_columns: list[str],
     lgd_lifecycle: pd.DataFrame,
 ) -> dict:
     """Compare Gazette village sets against current LGD village sets."""
@@ -249,11 +251,11 @@ def village_overlap_for_matched(
     rows = []
     for r in matched_gps.dropna(subset=["lgd_gp_code"]).itertuples(index=False):
         code = str(r.lgd_gp_code)
-        g_v = gazette_villages.get((getattr(r, dist_col), getattr(r, gp_col)), set())
+        g_v = gazette_villages.get(tuple(getattr(r, col) for col in key_columns), set())
         l_v = lgd_villages_by_gp.get(code, set())
         if not g_v or not l_v:
             continue
-        # Count each Gazette village as matched if exact or fuzzy >= 85 in LGD GP villages.
+        # Count Gazette names with exact or fuzzy (>= 85) LGD matches.
         l_list = list(l_v)
         n_hit = 0
         for v in g_v:
@@ -283,6 +285,11 @@ def village_overlap_for_matched(
         return {}
     return {
         "n_gps_compared": int(len(vdf)),
+        "n_same_village_count": int(vdf["exact_count_match"].sum()),
+        "n_changed_18_26": int(vdf["changed_2018_2026"].sum()),
+        "n_same_village_count_if_changed_18_26": int(
+            (vdf["changed_2018_2026"] & vdf["exact_count_match"]).sum()
+        ),
         "mean_village_recall_all": round(float(vdf["recall"].mean()), 4),
         "mean_village_recall_if_unchanged_18_26": (
             round(float(vdf.loc[~vdf["changed_2018_2026"], "recall"].mean()), 4)
@@ -295,12 +302,16 @@ def village_overlap_for_matched(
             else None
         ),
         "share_same_village_count_if_unchanged_18_26": (
-            round(float(vdf.loc[~vdf["changed_2018_2026"], "exact_count_match"].mean()), 4)
+            round(
+                float(vdf.loc[~vdf["changed_2018_2026"], "exact_count_match"].mean()), 4
+            )
             if (~vdf["changed_2018_2026"]).any()
             else None
         ),
         "share_same_village_count_if_changed_18_26": (
-            round(float(vdf.loc[vdf["changed_2018_2026"], "exact_count_match"].mean()), 4)
+            round(
+                float(vdf.loc[vdf["changed_2018_2026"], "exact_count_match"].mean()), 4
+            )
             if vdf["changed_2018_2026"].any()
             else None
         ),
@@ -357,7 +368,10 @@ def main() -> None:
     # Build LGD village phonetic sets per GP.
     raj_vg["v_phon"] = raj_vg["village_name"].fillna("").map(consonant_skeleton)
     lgd_v_by_gp = (
-        raj_vg[raj_vg["v_phon"] != ""].groupby("lgd_gp_code")["v_phon"].apply(set).to_dict()
+        raj_vg[raj_vg["v_phon"] != ""]
+        .groupby("lgd_gp_code")["v_phon"]
+        .apply(set)
+        .to_dict()
     )
 
     summary: dict = {"lgd_active_rajasthan_gps": int(len(raj_full))}
@@ -370,9 +384,12 @@ def main() -> None:
     )
     d14_clean["gp_hi"] = d14_clean["current_gp_name"].str.strip()
     d14_clean["gp_en"] = d14_clean["gp_goog_translate"].fillna("").str.strip()
-    d14_uniq = d14_clean.drop_duplicates(["dist_2014", "gp_hi"]).copy()
+    key14 = ["dist_2014", "gp_hi"]
+    d14_uniq = d14_clean.drop_duplicates(key14).copy()
 
-    m14 = match_names_to_lgd(d14_uniq, raj_full, "dist_2014", "gp_hi", "gp_en", threshold=84.0)
+    m14 = match_names_to_lgd(
+        d14_uniq, raj_full, "dist_2014", "gp_hi", "gp_en", threshold=84.0
+    )
     m14.to_parquet(OUT_DIR / "match_2014_to_lgd.parquet", index=False)
 
     d14_v_map = (
@@ -380,7 +397,7 @@ def main() -> None:
             v_phon=d14_clean["old_gp_village_fixed"].fillna("").map(consonant_skeleton)
         )
         .query("v_phon != ''")
-        .groupby(["dist_2014", "gp_hi"])["v_phon"]
+        .groupby(key14)["v_phon"]
         .apply(set)
         .to_dict()
     )
@@ -394,8 +411,12 @@ def main() -> None:
         "match_methods": m14["match_method"].value_counts().to_dict(),
         "matched_rate": round(float((m14["match_method"] != "unmatched").mean()), 4),
         "unique_lgd_matched": int(len(set14)),
-        "lgd_2013_2017_flag_rate_if_in_2014_gazette": round(float(ch1317[in14].mean()), 4),
-        "lgd_2013_2017_flag_rate_if_not_in_2014_gazette": round(float(ch1317[~in14].mean()), 4),
+        "lgd_2013_2017_flag_rate_if_in_2014_gazette": round(
+            float(ch1317[in14].mean()), 4
+        ),
+        "lgd_2013_2017_flag_rate_if_not_in_2014_gazette": round(
+            float(ch1317[~in14].mean()), 4
+        ),
         "confusion_2014_vs_lgd_13_17": {
             "in_gaz_lgd_true": int((in14 & ch1317).sum()),
             "in_gaz_lgd_false": int((in14 & ~ch1317).sum()),
@@ -403,19 +424,24 @@ def main() -> None:
             "not_gaz_lgd_false": int((~in14 & ~ch1317).sum()),
         },
         "village_overlap_vs_current_lgd": village_overlap_for_matched(
-            m14, d14_v_map, lgd_v_by_gp, "dist_2014", "gp_hi", raj_full
+            m14, d14_v_map, lgd_v_by_gp, key14, raj_full
         ),
     }
 
     # ---------------- WAVE 3: 2025 GAZETTE ----------------
-    d25 = pd.read_parquet(REPO_ROOT / "data" / "processed" / "gp_2025_delim_processed.parquet")
-    d25["dist_2025"] = d25["district_hi"].map(DIST_HI_TO_EN).fillna("")
-    # Match NEW GPs (9,472) and OLD GPs (6,147) to LGD 41-district table.
-    d25_new = (
-        d25[d25["new_gp_name_hi"].fillna("").str.strip() != ""]
-        .drop_duplicates(["dist_2025", "panchayat_samiti_hi", "new_gp_name_hi"])
-        .copy()
+    d25 = pd.read_parquet(
+        REPO_ROOT / "data" / "processed" / "gp_2025_delim_processed.parquet"
     )
+    d25["dist_2025"] = d25["district_hi"].map(DIST_HI_TO_EN).fillna("")
+    key25 = ["dist_2025", "panchayat_samiti_hi", "new_gp_name_hi"]
+    named = d25[d25["new_gp_name_hi"].fillna("").str.strip() != ""].copy()
+    named["repeated_gazette_key"] = named.duplicated(key25, keep=False)
+    # Some repeated keys have both blank and populated old names.
+    named["all_old_names_blank"] = named["old_gp_name_hi"].fillna("").str.strip().eq("")
+    named["all_old_names_blank"] = named.groupby(key25)[
+        "all_old_names_blank"
+    ].transform("all")
+    d25_new = named.drop_duplicates(key25)
     m25_new = match_names_to_lgd(
         d25_new, raj_full, "dist_2025", "new_gp_name_hi", None, threshold=84.0
     )
@@ -423,29 +449,40 @@ def main() -> None:
 
     d25_v_map = {}
     for r in d25_new.itertuples(index=False):
-        vs = {consonant_skeleton(v) for v in str(r.new_gp_villages or "").split(";") if v.strip()}
+        vs = {
+            consonant_skeleton(v)
+            for v in str(r.new_gp_villages or "").split(";")
+            if v.strip()
+        }
         vs.discard("")
         if vs:
-            d25_v_map[(r.dist_2025, r.new_gp_name_hi)] = vs
+            d25_v_map[tuple(getattr(r, col) for col in key25)] = vs
 
     set25 = set(m25_new["lgd_gp_code"].dropna().astype(str))
     in25 = raj_full["lgd_gp_code"].isin(set25)
     ch2326 = raj_full["n_boundary_events_2023_2026"] > 0
 
-    # Check newly created 2025 GPs (old_gp blank, new_gp filled) specifically!
-    created25 = m25_new[m25_new["old_gp_name_hi"].fillna("").str.strip() == ""]
+    created25 = m25_new[m25_new["all_old_names_blank"]]
     set25_created = set(created25["lgd_gp_code"].dropna().astype(str))
     in25_created = raj_full["lgd_gp_code"].isin(set25_created)
 
     summary["wave_2025"] = {
         "n_gazette_new_gps": int(len(m25_new)),
         "match_methods": m25_new["match_method"].value_counts().to_dict(),
-        "matched_rate": round(float((m25_new["match_method"] != "unmatched").mean()), 4),
+        "matched_rate": round(
+            float((m25_new["match_method"] != "unmatched").mean()), 4
+        ),
         "unique_lgd_matched": int(len(set25)),
-        "lgd_2023_2026_flag_rate_if_in_2025_gazette": round(float(ch2326[in25].mean()), 4),
-        "lgd_2023_2026_flag_rate_if_not_in_2025_gazette": round(float(ch2326[~in25].mean()), 4),
+        "lgd_2023_2026_flag_rate_if_in_2025_gazette": round(
+            float(ch2326[in25].mean()), 4
+        ),
+        "lgd_2023_2026_flag_rate_if_not_in_2025_gazette": round(
+            float(ch2326[~in25].mean()), 4
+        ),
         "created_2025_lgd_created_post_2012_rate": (
-            round(float(raj_full.loc[in25_created, "is_ever_created_post_2012"].mean()), 4)
+            round(
+                float(raj_full.loc[in25_created, "is_ever_created_post_2012"].mean()), 4
+            )
             if in25_created.any()
             else None
         ),
@@ -456,7 +493,7 @@ def main() -> None:
             "not_gaz_lgd_false": int((~in25 & ~ch2326).sum()),
         },
         "village_overlap_vs_current_lgd": village_overlap_for_matched(
-            m25_new, d25_v_map, lgd_v_by_gp, "dist_2025", "new_gp_name_hi", raj_full
+            m25_new, d25_v_map, lgd_v_by_gp, key25, raj_full
         ),
     }
 
