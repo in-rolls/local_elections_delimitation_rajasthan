@@ -55,7 +55,7 @@ established.
 
 ## Reproduce the processing
 
-With Python 3.13 or newer, run these commands from the repository directory:
+With Python 3.14 or newer, run these commands from the repository directory:
 
 ```bash
 python3 -m venv .venv

@@ -16,4 +16,4 @@ reproduce:
 	$(PYTHON) pipeline.py
 
 ci-docker:
-	docker run --rm -v "$(CURDIR):/work:ro" -w /tmp/project python:3.14 bash -c 'cp -a /work/. . && python -m pip install -r requirements.txt && make check PYTHON=python'
+	docker run --rm -v "$(CURDIR):/work:ro" -w /tmp/project python:3.14-slim bash -c 'apt-get update -qq && apt-get install -y --no-install-recommends make && cp -a /work/. . && python -m pip install -r requirements.txt && make check PYTHON=python'
